@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>お酒診断アプリ</title>
+    <!-- Tailwind CSSのCDNを読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Interフォントを適用 */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* テキスト内の改行を保持 */
+        .whitespace-pre-line {
+            white-space: pre-line;
+        }
+        /* 質問文のフェードイン/アウトを制御するスタイル */
+        .fade-enter-active, .fade-leave-active {
+            transition: opacity 0.5s ease;
+        }
+        .fade-enter, .fade-leave-to {
+            opacity: 0;
+        }
+        /* ボタンのクリック時にスケールダウンする効果 */
+        .btn-active-scale:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+<div id="app" class="bg-white rounded-xl shadow-lg p-8 w-full max-w-lg text-center flex flex-col items-center">
+    <!-- 質問文のコンテナ -->
+    <div id="question-container" class="min-h-[120px] mb-8 flex items-center justify-center transition-opacity duration-500">
+        <p id="question-text" class="text-xl md:text-2xl font-bold text-gray-800 whitespace-pre-line"></p>
+    </div>
+
+    <!-- 選択肢ボタンのコンテナ -->
+    <div id="options-container" class="space-y-4 w-full">
+        <button id="option1-btn" class="option-btn bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-4 px-6 rounded-full w-full transition duration-300 transform btn-active-scale shadow-md">選択肢 1</button>
+        <button id="option2-btn" class="option-btn bg-purple-500 hover:bg-purple-600 text-white font-bold py-4 px-6 rounded-full w-full transition duration-300 transform btn-active-scale shadow-md">選択肢 2</button>
+    </div>
+
+    <!-- 結果表示と再診断ボタンのコンテナ -->
+    <div id="result-container" class="hidden flex-col items-center mt-8">
+        <p id="result-text" class="text-2xl font-bold text-green-700 whitespace-pre-line leading-relaxed"></p>
+        <button id="restart-btn" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-2 px-6 rounded-full mt-6 transition duration-300 transform btn-active-scale shadow-md">もう一度診断する</button>
+    </div>
+</div>
+
+<script>
+    // 診断ツリーのノードを表すクラス
+    class Node {
+        constructor(text) {
+            this.text = text;
+            this.option1 = null;
+            this.option2 = null;
+        }
+
+        isLeaf() {
+            return this.option1 === null && this.option2 === null;
+        }
+    }
+
+    // DOM要素の取得
+    const app = document.getElementById('app');
+    const questionContainer = document.getElementById('question-container');
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const option1Btn = document.getElementById('option1-btn');
+    const option2Btn = document.getElementById('option2-btn');
+    const resultContainer = document.getElementById('result-container');
+    const resultText = document.getElementById('result-text');
+    const restartBtn = document.getElementById('restart-btn');
+
+    let currentNode;
+
+    // 診断ツリーの構築
+    function buildTree() {
+        const root = new Node("今夜、どんな気分でお酒を楽しみますか？\n1: ビール・カクテルで軽く\n2: じっくり楽しみたいお酒");
+
+        // --- 軽く楽しむルート（ビール・カクテル） ---
+        const lightDrinks = new Node("どんなシーンで飲みたいですか？\n1: とりあえず一杯、爽快に\n2: おしゃれな雰囲気で、特別な一杯を");
+        
+        // ビールルート
+        const beerType = new Node("ビールはどんなスタイルが好きですか？\n1: 王道のキレとコク\n2: フルーティーな香りと軽さ");
+        const asahiSuperDry = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍺 アサヒスーパードライ：キレ味シャープで、飲み飽きしない王道の味");
+        const yonaYonaAle = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍺 ヤッホーブルーイング よなよなエール：柑橘系の香りが特徴的な、飲みやすいクラフトビール");
+
+        // カクテルルート
+        const cocktailType = new Node("カクテルは、どんなテイストがお好みですか？\n1: 甘酸っぱく、爽やか系\n2: 少し苦味のある、大人な味");
+        const mojito = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍹 モヒート：ライムとミントの香りが爽やかな、夏にぴったりのカクテル");
+        const ginTonic = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍹 ジントニック：ライムの香りと、トニックウォーターのほのかな苦味が楽しめる定番カクテル");
+
+        // --- じっくり楽しむルート（日本酒・ワイン・焼酎・ウイスキー） ---
+        const richDrinks = new Node("さらに絞り込みましょう。どんな気分ですか？\n1: 日本酒・ワインで華やかに\n2: 焼酎・ウイスキーで香りを味わう");
+
+        // 日本酒・ワインルート
+        const sakeWine = new Node("どちらを飲みたいですか？\n1: 日本酒\n2: ワイン");
+
+        // 焼酎・ウイスキールート
+        const shochuWhisky = new Node("どちらを飲みたいですか？\n1: 焼酎\n2: ウイスキー");
+
+        // 焼酎ルート
+        const shochuType = new Node("焼酎はどんな原料が好きですか？\n1: 芋焼酎でコクを\n2: 麦焼酎で香りを");
+        const iichiko = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🥃 いいちこ：澄んだ香りと柔らかな口当たり、麦焼酎の代表");
+        const kuroKirishima = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🥃 黒霧島：とろりとした甘みと、キリッとした後切れのバランスがとれた芋焼酎");
+
+        // ウイスキールート
+        const whiskyType = new Node("ウイスキーの飲み方は？\n1: ストレートで香りを楽しむ\n2: ハイボールで軽快に");
+        const hakushu = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🥃 サントリー 白州：森の若葉のような爽やかな香りのジャパニーズウイスキー");
+        const oldParr = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🥃 オールドパー：スムースな飲み口と、バランスの取れた味わいが特徴");
+
+        // --- 既存のツリー構造 ---
+        // 日本酒ルート
+        const nihonshuBranch = new Node("日本酒について、さらに詳しく知りたいですか？\n1: はい（秋田のお酒を探す）\n2: いいえ（一般的な日本酒の好みで選ぶ）");
+
+        // 秋田のお酒ルート
+        const akitaSakeShop = new Node("秋田のお酒の中でも、後藤酒店の厳選された銘柄に興味がありますか？\n1: はい、後藤酒店のお酒が知りたい\n2: いいえ、秋田全般のお酒で選びたい");
+
+        // 後藤酒店ルートの拡張
+        const gotoSakeType = new Node("後藤酒店の日本酒で、特にどんなタイプがお好みですか？\n1: オリジナルや限定品\n2: 幅広い品揃えから選びたい");
+        const gotoOriginalSake = new Node("後藤酒店のオリジナル銘柄で、特に気になるものはありますか？\n1: 白神山水仕込みの「まるじゅう」\n2: 復活した幻の銘柄「鳳」");
+        const maruju = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 まるじゅう（斎彌酒造）：後藤酒店人気No.1！世界遺産白神山水仕込みの純米大吟醸");
+        const ootori = new Node("🎉 あなたにおすすめのおすすめは… 🎉\n🍶 鳳（おおとり）阿櫻酒造：120年ぶりに復活した後藤酒店プライベートブランド");
+
+        const gotoGeneralSake = new Node("後藤酒店の豊富な品揃えから、どんな特徴のお酒が良いですか？\n1: キレのある辛口\n2: 豊かな旨みとコク");
+        const gotoKariho = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 出羽の雫（刈穂酒造）：後藤酒店限定流通のキレのある辛口");
+        const gotoChiyomidori = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 ちよみどり 奥殿 純米吟醸 原水仕込み：無濾過仕込み水で力強い旨み");
+
+        const akitaSakeTypeGeneral = new Node("秋田の日本酒で、特にどんな味わいがお好みですか？\n1: キリッと辛口・すっきり系\n2: ふくよか旨口・芳醇系");
+        const akitaDrySake = new Node("飲んだ後に、スッキリとしたキレの良さを求めますか？\n1: はい、キレが命！\n2: いいえ、もう少し余韻が欲しい");
+        const takaShimizu = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 高清水 大吟醸：秋田を代表する辛口、キレのある味わい");
+        const ranman = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 爛漫 純米吟醸：バランスの取れた辛口、飲み飽きしない一本");
+
+        const akitaRichSake = new Node("口に含んだ時の、米の豊かな旨みやコクを重視しますか？\n1: はい、米の旨みが好き\n2: いいえ、軽やかな方が好み");
+        const fukurokuju = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 福禄寿酒造 大吟醸：米の旨みが凝縮された芳醇な味わい");
+        const ryozeki = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 両関 純米吟醸：穏やかな香りとまろやかな口当たり");
+
+        // 一般的な日本酒ルートの拡張
+        const nihonshuCold = new Node("日本酒は、どのような温度で楽しみたいですか？\n1: 冷やしてキリッと\n2: 常温や燗でまろやかに");
+        const nihonshuFragrant = new Node("香りは、フルーティーで華やかな吟醸香がお好みですか？\n1: はい、香りが高い方が好き\n2: いいえ、穏やかな香りが好み");
+        const snowBeauty = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 雪の茅舎 大吟醸：華やかな香りとキレ、秋田を代表する銘柄");
+        const aramasa = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 新政 No.6 X-type：シャープで爽やか、モダン日本酒の代表");
+
+        const nihonshuFoodPair = new Node("合わせる料理は、味が濃いめ・こってり系ですか？\n1: はい、しっかりした料理に合わせたい\n2: いいえ、あっさりした料理が多い");
+        const kariho = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 刈穂 山廃純米：しっかりした酸と旨み、鍋物にも合う");
+        const yuki = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍶 ゆきの美人 純米吟醸：優しくまろやか、単体でも美味しい");
+
+        // ワインルートの拡張
+        const wineColor = new Node("ワインは、赤と白どちらの気分ですか？\n1: 赤ワイン\n2: 白ワイン");
+        const wineRedTannin = new Node("赤ワインのタンニン（渋み）は、しっかりとした重厚感がある方がお好みですか？\n1: はい、力強い渋みが好き\n2: いいえ、まろやかな方が好み");
+        const cabernet = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍷 カベルネ・ソーヴィニヨン：重厚で力強く、ステーキに◎");
+        const pinot = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍷 ピノ・ノワール：軽やかで香り高く、鴨肉やチーズに");
+
+        const wineWhiteSweet = new Node("白ワインは、甘口と辛口どちらがお好みですか？\n1: 甘口\n2: 辛口");
+        const riesling = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍷 リースリング：フルーティーで飲みやすく、辛い料理に合う");
+        const wineSeafood = new Node("特に魚介類や和食に合わせたいですか？\n1: はい、魚介に合うものが良い\n2: いいえ、肉料理やパスタなどが多い");
+        const chablis = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍷 シャブリ：キリッとした辛口、牡蠣・寿司に◎");
+        const chardonnay = new Node("🎉 あなたにおすすめのお酒は… 🎉\n🍷 シャルドネ：万能型でチキンやパスタに最適");
+
+
+        // --- 新しいツリー構造の定義 ---
+        root.option1 = lightDrinks;
+        root.option2 = richDrinks;
+
+        lightDrinks.option1 = beerType;
+        lightDrinks.option2 = cocktailType;
+
+        beerType.option1 = asahiSuperDry;
+        beerType.option2 = yonaYonaAle;
+
+        cocktailType.option1 = mojito;
+        cocktailType.option2 = ginTonic;
+
+        richDrinks.option1 = sakeWine;
+        richDrinks.option2 = shochuWhisky;
+
+        sakeWine.option1 = nihonshuBranch;
+        sakeWine.option2 = wineColor;
+
+        shochuWhisky.option1 = shochuType;
+        shochuWhisky.option2 = whiskyType;
+
+        shochuType.option1 = kuroKirishima;
+        shochuType.option2 = iichiko;
+        
+        whiskyType.option1 = hakushu;
+        whiskyType.option2 = oldParr;
+
+        // 既存の日本酒・ワインツリーの接続
+        nihonshuBranch.option1 = akitaSakeShop;
+        nihonshuBranch.option2 = nihonshuCold;
+
+        akitaSakeShop.option1 = gotoSakeType;
+        akitaSakeShop.option2 = akitaSakeTypeGeneral;
+
+        gotoSakeType.option1 = gotoOriginalSake;
+        gotoSakeType.option2 = gotoGeneralSake;
+
+        gotoOriginalSake.option1 = maruju;
+        gotoOriginalSake.option2 = ootori;
+
+        gotoGeneralSake.option1 = gotoKariho;
+        gotoGeneralSake.option2 = gotoChiyomidori;
+
+        akitaSakeTypeGeneral.option1 = akitaDrySake;
+        akitaSakeTypeGeneral.option2 = akitaRichSake;
+
+        akitaDrySake.option1 = takaShimizu;
+        akitaDrySake.option2 = ranman;
+
+        akitaRichSake.option1 = fukurokuju;
+        akitaRichSake.option2 = ryozeki;
+
+        nihonshuCold.option1 = nihonshuFragrant;
+        nihonshuCold.option2 = nihonshuFoodPair;
+
+        nihonshuFragrant.option1 = snowBeauty;
+        nihonshuFragrant.option2 = aramasa;
+
+        nihonshuFoodPair.option1 = kariho;
+        nihonshuFoodPair.option2 = yuki;
+
+        wineColor.option1 = wineRedTannin;
+        wineColor.option2 = wineWhiteSweet;
+
+        wineRedTannin.option1 = cabernet;
+        wineRedTannin.option2 = pinot;
+
+        wineWhiteSweet.option1 = riesling;
+        wineWhiteSweet.option2 = wineSeafood;
+
+        wineSeafood.option1 = chablis;
+        wineSeafood.option2 = chardonnay;
+
+        return root;
+    }
+
+    function getButtonText(nodeText) {
+        // 質問文からボタンに表示するテキストを抽出
+        if (nodeText.includes('\n')) {
+            const parts = nodeText.split('\n');
+            const buttonText = parts[1] || parts[0];
+            return buttonText.trim().substring(3); // "1: " or "2: " を取り除く
+        }
+        return nodeText;
+    }
+
+    function processChoice(choice) {
+        // 質問を非表示にしてフェードアウト
+        questionContainer.classList.remove('fade-enter-active');
+        questionContainer.classList.add('fade-leave-active');
+        questionText.classList.add('fade-leave-to');
+
+        // ボタンを非表示
+        optionsContainer.style.opacity = '0';
+        optionsContainer.style.pointerEvents = 'none';
+
+        setTimeout(() => {
+            // フェードアウト完了後に次のノードへ移動
+            if (choice === 1 && currentNode.option1) {
+                currentNode = currentNode.option1;
+            } else if (choice === 2 && currentNode.option2) {
+                currentNode = currentNode.option2;
+            } else {
+                // エラー処理
+                console.error("Invalid choice.");
+                return;
+            }
+            displayCurrentNode();
+        }, 500); // CSSアニメーションの時間と合わせる
+    }
+
+    function displayCurrentNode() {
+        if (currentNode.isLeaf()) {
+            // 最終結果の表示
+            questionContainer.style.display = 'none';
+            optionsContainer.style.display = 'none';
+            resultContainer.style.display = 'flex';
+            resultText.textContent = currentNode.text;
+        } else {
+            // 質問の表示
+            questionContainer.style.display = 'flex';
+            optionsContainer.style.display = 'flex';
+            resultContainer.style.display = 'none';
+
+            // フェードイン効果
+            questionContainer.classList.remove('fade-leave-active');
+            questionContainer.classList.add('fade-enter-active');
+            questionText.classList.remove('fade-leave-to');
+            questionText.textContent = currentNode.text;
+
+            optionsContainer.style.opacity = '1';
+            optionsContainer.style.pointerEvents = 'auto';
+
+            // ボタンのテキストを設定
+            option1Btn.textContent = getButtonText(currentNode.text.split('\n')[1]);
+            option2Btn.textContent = getButtonText(currentNode.text.split('\n')[2]);
+        }
+    }
+
+    function restartDiagnosis() {
+        currentNode = buildTree();
+        displayCurrentNode();
+    }
+
+    // イベントリスナーの設定
+    option1Btn.addEventListener('click', () => processChoice(1));
+    option2Btn.addEventListener('click', () => processChoice(2));
+    restartBtn.addEventListener('click', restartDiagnosis);
+
+    // アプリケーションの開始
+    currentNode = buildTree();
+    displayCurrentNode();
+</script>
+
+</body>
+</html>
